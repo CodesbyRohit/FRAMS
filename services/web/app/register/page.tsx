@@ -44,19 +44,20 @@ export default function RegisterPage() {
           roles: roles.split(',').map((r) => r.trim()).filter(Boolean),
         },
       });
-      const personId: string = data.onboard.id;
+      const personId: string = data.onboard.person.id;
+      const ticket: string = data.onboard.registrationTicket;
 
       // 2. Ask the authenticator to create a passkey (the primary factor).
       const { data: optData } = await apolloClient.query({
         query: PASSKEY_REGISTRATION_OPTIONS,
-        variables: { personId },
+        variables: { ticket },
       });
       const attestation = await createCredential(optData.passkeyRegistrationOptions);
 
       // 3. Bind it and receive the session token.
       const { data: regData } = await registerPasskey({
         variables: {
-          personId,
+          ticket,
           deviceName: navigator.userAgent.slice(0, 64),
           attestation: JSON.stringify(attestation),
         },
@@ -83,27 +84,27 @@ export default function RegisterPage() {
           </span>
           <h1 className="mt-5 font-display text-3xl font-bold text-white">Create your identity</h1>
           <p className="mt-2 text-sm text-slate-400">
-            Your Digital Twin is born the moment you are. No password to remember.
+            Create an account with a passkey. No password or camera required.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="glass space-y-4 p-6">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-400">Display name</label>
+            <label htmlFor="display-name" className="mb-1.5 block text-xs font-medium text-slate-400">Display name</label>
             <input
               className="input-dark"
-              placeholder="Aurora Chen"
+              id="display-name" placeholder="Aurora Chen"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               required
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-400">Email</label>
+            <label htmlFor="email" className="mb-1.5 block text-xs font-medium text-slate-400">Email</label>
             <input
               type="email"
               className="input-dark"
-              placeholder="you@anima.ai"
+              id="email" placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -115,7 +116,7 @@ export default function RegisterPage() {
             </label>
             <input
               className="input-dark"
-              placeholder="engineer, researcher"
+              id="roles" placeholder="engineer, researcher"
               value={roles}
               onChange={(e) => setRoles(e.target.value)}
             />

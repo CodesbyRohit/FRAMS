@@ -22,7 +22,7 @@ import type {
 import { Redis } from 'ioredis';
 import { Repository } from 'typeorm';
 
-import { REDIS } from '../redis/redis.module';
+import { REDIS } from '../redis/redis-token';
 import { PasskeyEntity } from './passkey.entity';
 
 type CredentialTransport = 'usb' | 'nfc' | 'ble' | 'internal' | 'hybrid';

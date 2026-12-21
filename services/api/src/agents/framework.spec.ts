@@ -76,6 +76,7 @@ describe('Agent framework', () => {
       new FailingLlm(),
     );
     const result = await broken.run('remember something', { personId: 'p1', displayName: 'Ada' });
-    expect(result.toolCalls[0].error).toContain('qdrant down');
+    expect(result.toolCalls[0]).toMatchObject({ status: 'error', error: 'Source retrieval failed.' });
+    expect(result.content).not.toContain('qdrant down');
   });
 });

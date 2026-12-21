@@ -6,6 +6,10 @@ import type { AgentId } from '@anima/shared';
 export interface AgentSource {
   label: string;
   snippet: string;
+  kind?: string;
+  refId?: string;
+  chunkIndex?: number;
+  score?: number;
 }
 
 export interface ToolCallRecord {
@@ -13,6 +17,8 @@ export interface ToolCallRecord {
   args: string;
   result?: string;
   error?: string;
+  status: 'ok' | 'empty' | 'error';
+  durationMs: number;
 }
 
 export interface AgentContext {
@@ -29,6 +35,7 @@ export interface AgentTool {
 
 export interface AgentRunResult {
   content: string;
+  generated: boolean;
   agentId: AgentId;
   toolCalls: ToolCallRecord[];
   sources: AgentSource[];
@@ -49,7 +56,7 @@ const logger = new Logger('AgentFramework');
  * Minimal agent runtime: an agent owns a system prompt and a set of tools.
  * The run loop gathers evidence by executing its tools against the user's
  * message, then the LLM composes the answer. Tool results are surfaced as
- * sources and a visible chain of thought — no hidden reasoning.
+ * sources and a bounded, user-visible tool activity record.
  */
 export class Agent {
   constructor(
@@ -87,17 +94,18 @@ export class Agent {
       .slice(0, 3);
 
     for (const { tool } of relevant) {
+      const started = Date.now();
       try {
         const result = await tool.run(ctx, userMessage);
-        toolCalls.push({ tool: tool.name, args: userMessage.slice(0, 160), result: result.summary.slice(0, 400) });
+        toolCalls.push({ tool: tool.name, args: userMessage.slice(0, 160), result: result.summary.slice(0, 400), status: result.sources.length ? 'ok' : 'empty', durationMs: Date.now() - started });
         sources.push(...result.sources);
-      } catch (err) {
-        toolCalls.push({ tool: tool.name, args: userMessage.slice(0, 160), error: (err as Error).message });
+      } catch {
+        toolCalls.push({ tool: tool.name, args: userMessage.slice(0, 160), error: 'Source retrieval failed.', status: 'error', durationMs: Date.now() - started });
       }
     }
 
     const evidence = sources
-      .map((s) => `- ${s.label}: ${s.snippet.slice(0, 240)}`)
+      .map((s, i) => `[${i + 1}] ${s.label}: ${s.snippet.slice(0, 240)}`)
       .join('\n');
     const toolLog = toolCalls
       .map((t) => `# ${t.tool}${t.error ? ` → failed: ${t.error}` : ''}`)
@@ -111,14 +119,16 @@ export class Agent {
     ].join('\n');
 
     let content: string;
+    let generated = false;
     try {
       content = await this.llm.chat(this.spec.systemPrompt, user, { temperature: 0.4, maxTokens: 700 });
+      generated = true;
     } catch (err) {
       logger.warn(`LLM unavailable for agent ${this.spec.id}: ${(err as Error).message}`);
       content = this.deterministicAnswer(userMessage, evidence, toolCalls);
     }
 
-    return { content, agentId: this.spec.id, toolCalls, sources };
+    return { content, generated, agentId: this.spec.id, toolCalls, sources };
   }
 
   /** Honest fallback when no model is configured — grounded purely in evidence. */
@@ -126,10 +136,10 @@ export class Agent {
     const lines = [
       `I'm ${this.spec.name}, your ${this.spec.description.toLowerCase()}.`,
       calls.length > 0
-        ? `I consulted ${calls.length} source(s) of your data for this question.`
+        ? `I checked ${calls.length} tool(s) for this question.`
         : 'No relevant data sources were available for this question.',
       evidence ? `\nWhat I found:\n${evidence}` : '',
-      '\n(Note: an LLM is not configured yet — ANIMA_LLM_BASE_URL/ANIMA_LLM_API_KEY. This answer is assembled from your twin\'s data alone.)',
+      '\n(Note: an The language model is unavailable. This answer is assembled from your twin\'s data alone.)',
     ];
     return lines.filter(Boolean).join('\n');
   }

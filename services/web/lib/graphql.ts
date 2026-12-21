@@ -8,69 +8,38 @@ import { gql } from '@apollo/client';
 export const ONBOARD = gql`
   mutation Onboard($email: String!, $displayName: String!, $roles: [String!]) {
     onboard(email: $email, displayName: $displayName, roles: $roles) {
-      id
-      email
-      displayName
-      roles
+      person { id email displayName roles }
+      registrationTicket
+      expiresAt
     }
   }
 `;
 
 export const PASSKEY_REGISTRATION_OPTIONS = gql`
-  query PasskeyRegistrationOptions($personId: String!) {
-    passkeyRegistrationOptions(personId: $personId)
-  }
+  query PasskeyRegistrationOptions($ticket: String!) { passkeyRegistrationOptions(ticket: $ticket) }
 `;
 
 export const REGISTER_PASSKEY = gql`
-  mutation RegisterPasskey($personId: String!, $deviceName: String, $attestation: String!) {
-    registerPasskey(personId: $personId, deviceName: $deviceName, attestation: $attestation) {
-      token
-      personId
-      displayName
-      verificationMethod
+  mutation RegisterPasskey($ticket: String!, $deviceName: String, $attestation: String!) {
+    registerPasskey(ticket: $ticket, deviceName: $deviceName, attestation: $attestation) {
+      token personId displayName verificationMethod
     }
   }
 `;
 
 export const PASSKEY_LOGIN_OPTIONS = gql`
-  query PasskeyLoginOptions($email: String!) {
-    passkeyLoginOptions(email: $email)
-  }
+  query PasskeyLoginOptions { passkeyLoginOptions { ceremonyId options } }
 `;
 
 export const LOGIN_WITH_PASSKEY = gql`
-  mutation LoginWithPasskey($email: String!, $assertion: String!) {
-    loginWithPasskey(email: $email, assertion: $assertion) {
-      token
-      personId
-      displayName
-      verificationMethod
+  mutation LoginWithPasskey($ceremonyId: String!, $assertion: String!) {
+    loginWithPasskey(ceremonyId: $ceremonyId, assertion: $assertion) {
+      token personId displayName verificationMethod
     }
   }
 `;
 
-export const LOGIN_WITH_FACE = gql`
-  mutation LoginWithFace($imageBase64: String!, $deviceScore: Float, $behavioralScore: Float) {
-    loginWithFace(
-      imageBase64: $imageBase64
-      deviceScore: $deviceScore
-      behavioralScore: $behavioralScore
-    ) {
-      token
-      personId
-      displayName
-      verificationConfidence
-      verificationMethod
-    }
-  }
-`;
-
-export const ENROLL_FACE = gql`
-  mutation EnrollFace($imageBase64: String!) {
-    enrollFace(imageBase64: $imageBase64)
-  }
-`;
+export const LOGOUT = gql`mutation Logout { logout }`;
 
 export const ME = gql`
   query Me {
@@ -135,12 +104,8 @@ export const MY_MEMORIES = gql`
 export const SEARCH_MEMORIES = gql`
   query SearchMemories($query: String!, $limit: Int) {
     searchMemories(query: $query, limit: $limit) {
-      id
-      kind
-      title
-      content
-      importance
-      createdAt
+      status message unindexedCount
+      items { id kind title content importance createdAt }
     }
   }
 `;
@@ -256,9 +221,9 @@ export const MY_TRUST = gql`
   query MyTrustProfile {
     myTrustProfile {
       personId
-      identityScore
-      deviceScore
-      behavioralScore
+      faceEnrolled
+      faceConsentAt
+      lastFaceSimilarity
       boundMethods
       lastVerifiedAt
       lastVerificationMethod

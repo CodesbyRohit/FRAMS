@@ -31,7 +31,9 @@ export async function createCredential(
   const credential = (await navigator.credentials.create({
     publicKey: options,
   })) as PublicKeyCredential;
-  return credential.toJSON() as unknown as Record<string, unknown>;
+  if (!credential) throw new Error('No passkey was returned.');
+  if (typeof credential.toJSON === 'function') return credential.toJSON() as unknown as Record<string, unknown>;
+  return serializeCredential(credential);
 }
 
 export async function getCredential(
@@ -48,9 +50,32 @@ export async function getCredential(
   const credential = (await navigator.credentials.get({
     publicKey: options,
   })) as PublicKeyCredential;
-  return credential.toJSON() as unknown as Record<string, unknown>;
+  if (!credential) throw new Error('No passkey was returned.');
+  if (typeof credential.toJSON === 'function') return credential.toJSON() as unknown as Record<string, unknown>;
+  return serializeCredential(credential);
+}
+
+function bufferToBase64Url(buffer: ArrayBuffer): string {
+  return btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function serializeCredential(credential: PublicKeyCredential): Record<string, unknown> {
+  const response = credential.response;
+  const clientDataJSON = bufferToBase64Url(response.clientDataJSON);
+  const data = response instanceof AuthenticatorAttestationResponse
+    ? { clientDataJSON, attestationObject: bufferToBase64Url(response.attestationObject),
+        transports: response.getTransports?.() ?? [] }
+    : response instanceof AuthenticatorAssertionResponse
+      ? { clientDataJSON, authenticatorData: bufferToBase64Url(response.authenticatorData),
+          signature: bufferToBase64Url(response.signature),
+          userHandle: response.userHandle ? bufferToBase64Url(response.userHandle) : undefined }
+      : null;
+  if (!data) throw new Error('This browser returned an unsupported passkey response.');
+  return { id: credential.id, rawId: bufferToBase64Url(credential.rawId), type: credential.type,
+    authenticatorAttachment: credential.authenticatorAttachment ?? undefined,
+    clientExtensionResults: credential.getClientExtensionResults(), response: data };
 }
 
 export function isWebAuthnSupported(): boolean {
-  return typeof window !== 'undefined' && !!navigator.credentials;
+  return typeof window !== 'undefined' && window.isSecureContext && typeof PublicKeyCredential !== 'undefined' && !!navigator.credentials;
 }

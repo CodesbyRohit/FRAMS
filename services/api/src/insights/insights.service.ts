@@ -12,8 +12,8 @@ export interface InsightDto {
   kind: 'prediction' | 'recommendation' | 'summary' | 'alert';
   title: string;
   body: string;
-  confidence: number;
-  evidence: Array<{ label: string; detail: string }>;
+  basis: 'rule' | 'generated';
+  evidence: Array<{ type: string; label: string; detail: string }>;
   observedFacts: string[];
   createdAt: string;
 }
@@ -55,8 +55,9 @@ export class InsightsService {
         body:
           `Your fastest-growing skill is "${growing[0].name}" (${Math.round(growing[0].level * 100)}% ` +
           `proficiency across ${growing[0].evidenceCount} evidence events). At current pace ${pace}.`,
-        confidence: 0.82,
+        basis: 'rule',
         evidence: growing.map((s) => ({
+          type: 'skill',
           label: s.name,
           detail: `${s.evidenceCount} evidence events, last observed ${new Date(s.lastObserved).toLocaleDateString()}`,
         })),
@@ -76,8 +77,8 @@ export class InsightsService {
         body:
           `"${weakest.name}" has the lowest observed proficiency (${Math.round(weakest.level * 100)}%) ` +
           `despite ${weakest.evidenceCount} event(s). A focused session here would rebalance your profile faster than adding new skills.`,
-        confidence: 0.71,
-        evidence: [{ label: weakest.name, detail: `${weakest.evidenceCount} evidence events` }],
+        basis: 'rule',
+        evidence: [{ type: 'skill', label: weakest.name, detail: `${weakest.evidenceCount} evidence events` }],
         observedFacts,
         createdAt: new Date().toISOString(),
       });
@@ -95,9 +96,9 @@ export class InsightsService {
           `You average ${perDay} documented interactions per active day across ` +
           `${twin.stats.daysActive} day(s) — ${twin.stats.memories} memories, ` +
           `${twin.stats.documents} documents, ${twin.stats.projects} projects.`,
-        confidence: 0.9,
+        basis: 'rule',
         evidence: [
-          { label: 'Activity stats', detail: `${twin.stats.interactions} total interactions` },
+          { type: 'stat', label: 'Activity stats', detail: `${twin.stats.interactions} total interactions` },
         ],
         observedFacts,
         createdAt: new Date().toISOString(),
@@ -116,8 +117,8 @@ export class InsightsService {
         body:
           `Your graph shows ${projectNames.length} project(s) and ${people.length} connected people. ` +
           `Re-engaging with "${projectNames[0]}" would likely produce the highest-value next interaction.`,
-        confidence: 0.66,
-        evidence: projectNames.slice(0, 4).map((p) => ({ label: p, detail: 'project node in galaxy' })),
+        basis: 'rule',
+        evidence: projectNames.slice(0, 4).map((p) => ({ type: 'graph', label: p, detail: 'project node in galaxy' })),
         observedFacts,
         createdAt: new Date().toISOString(),
       });
@@ -132,7 +133,7 @@ export class InsightsService {
         kind: 'summary',
         title: 'Who you are becoming',
         body: narrative,
-        confidence: 0.75,
+        basis: 'generated',
         evidence: [],
         observedFacts,
         createdAt: new Date().toISOString(),

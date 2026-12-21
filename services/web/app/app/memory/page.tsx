@@ -20,12 +20,14 @@ export default function MemoryPage() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<any[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const [searchStatus, setSearchStatus] = useState('');
   const [note, setNote] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadMsg, setUploadMsg] = useState<string | null>(null);
 
   async function runSearch(e: React.FormEvent) {
     e.preventDefault();
+    setSearchStatus('');
     if (!query.trim()) {
       setResults(null);
       return;
@@ -36,7 +38,11 @@ export default function MemoryPage() {
         query: SEARCH_MEMORIES,
         variables: { query: query.trim(), limit: 10 },
       });
-      setResults(res.searchMemories);
+      setResults(res.searchMemories.items);
+      setSearchStatus(res.searchMemories.message ?? '');
+    } catch {
+      setResults(null);
+      setSearchStatus('Search unavailable. Your recent memories are still shown below.');
     } finally {
       setSearching(false);
     }
@@ -98,6 +104,7 @@ export default function MemoryPage() {
                 Find
               </Button>
             </form>
+            {searchStatus && <p role="status" className="mt-2 text-sm text-slate-300">{searchStatus}</p>}
             {results && (
               <button
                 className="mt-2 text-xs text-slate-500 hover:text-slate-300"

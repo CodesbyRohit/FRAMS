@@ -18,7 +18,7 @@ import { randomBytes, randomUUID } from 'crypto';
 import { IdentityService } from '../identity/identity.service';
 import { PersonEntity } from '../identity/person.entity';
 import { MemoryService } from '../memory/memory.service';
-import { REDIS } from '../redis/redis.module';
+import { REDIS } from '../redis/redis-token';
 import { RateLimiter } from '../redis/rate-limiter.service';
 import { stripDataUrl, TrustService } from '../trust/trust.service';
 import { PasskeyEntity } from './passkey.entity';

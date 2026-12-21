@@ -15,9 +15,9 @@ const fadeUp = {
 };
 
 const twinDimensions = [
-  { icon: '◈', title: 'AI Identity', body: 'Who you are — verified through passkeys and a face-only trust gateway, never surveillance.' },
+  { icon: '◈', title: 'AI Identity', body: 'Your account is protected by a passkey. No camera is needed for the pilot.' },
   { icon: '❖', title: 'AI Memory', body: 'Every interaction becomes structured, searchable knowledge. Nothing is forgotten, everything is explainable.' },
-  { icon: '◉', title: 'AI Trust Score', body: 'An explainable identity confidence — face, device and behavior fused into one honest number.' },
+  { icon: '◉', title: 'Verification', body: 'See which verification methods are registered, without invented device or behaviour scores.' },
   { icon: '⌁', title: 'AI Timeline', body: 'Your life in the platform, as an event-sourced stream you can rewind and interrogate.' },
   { icon: '◇', title: 'AI Context', body: 'Goals, skills and interests, kept current by agents that watch your work, not your screens.' },
   { icon: '✧', title: 'AI Knowledge Graph', body: 'People, projects and ideas — a galaxy of connections you can literally walk through in 3D.' },
@@ -78,24 +78,21 @@ export default function LandingPage() {
           className="relative mx-auto max-w-4xl text-center"
         >
           <Badge tone="violet" className="mb-8">
-            <span className="live-dot mr-1.5" /> A new category of software
+            <span className="live-dot mr-1.5" /> No sign-up needed for the demo
           </Badge>
           <h1 className="font-display text-5xl font-bold leading-[1.05] tracking-tight text-white sm:text-7xl">
-            The intelligence of
-            <br />
-            <span className="text-gradient">who you are.</span>
+            Give your team a handoff<br />
+            <span className="text-gradient">they can verify.</span>
           </h1>
           <p className="mx-auto mt-8 max-w-2xl text-lg leading-relaxed text-slate-400">
-            ANIMA gives every person an evolving AI digital twin — memory,
-            skills, relationships, growth — learned from the work you already
-            do. Face recognition is just the gateway. This is the rest of the story.
+            Find what your team decided, what’s blocking the release, and who owns the next step. Build a handoff from your notes and include only the source lines you trust.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <Link href="/register" className="btn-primary !px-8 !py-3.5 text-base">
-              Start your twin
+            <Link href="/handoff" className="btn-primary !px-8 !py-3.5 text-base">
+              Build a handoff
             </Link>
-            <Link href="/login" className="btn-ghost !px-8 !py-3.5 text-base">
-              Sign in with face or passkey
+            <Link href="/demo" className="btn-ghost !px-8 !py-3.5 text-base">
+              Try the guided demo
             </Link>
           </div>
         </motion.div>
@@ -201,22 +198,20 @@ export default function LandingPage() {
             <motion.div {...fadeUp}>
               <Badge tone="cyan">The trust layer</Badge>
               <h2 className="mt-5 font-display text-3xl font-bold tracking-tight text-white">
-                Your face opens the door.
+                Sign in with a passkey.
                 <br />
-                It never watches you.
+                No camera needed.
               </h2>
               <p className="mt-4 leading-relaxed text-slate-400">
-                ANIMA repurposes face recognition into an independent Trust
-                Service: onboarding, passwordless login, liveness and
-                anti-spoofing, and a continuous identity confidence score. There
-                is no attendance, no time-tracking, no surveillance — by design.
+                The pilot uses device passkeys for account access. The handoff workspace also works
+                without an account, so you can try it before connecting any team data.
               </p>
               <ul className="mt-6 space-y-3 text-sm text-slate-300">
                 {[
-                  'Passkeys (WebAuthn) as the primary factor',
-                  'Blink-challenge liveness — photos and replays fail',
-                  'Every score is explainable, every session revocable',
-                  'Privacy-first: on-device capture, scoped storage',
+                  'Passkeys (WebAuthn) for account access',
+                  'No biometric capture in the pilot',
+                  'Session revocation is enforced by the API',
+                  'Handoff notes stay in the browser tab',
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2.5">
                     <span className="mt-0.5 text-emerald-400">✓</span>
@@ -232,9 +227,9 @@ export default function LandingPage() {
                   <div className="flex h-20 w-20 items-center justify-center rounded-full border border-aurora-cyan/40 bg-gradient-to-br from-aurora-violet/30 to-aurora-cyan/20 text-3xl">
                     ◎
                   </div>
-                  <p className="text-sm font-medium text-white">Identity confidence</p>
-                  <p className="font-display text-4xl font-bold text-gradient">92.4%</p>
-                  <p className="text-xs text-slate-500">face · liveness · device · behavior</p>
+                  <p className="text-sm font-medium text-white">Pilot sign-in</p>
+                  <p className="font-display text-4xl font-bold text-gradient">Passkey</p>
+                  <p className="text-xs text-slate-500">no camera required</p>
                 </div>
               </div>
             </motion.div>
@@ -260,7 +255,7 @@ export default function LandingPage() {
       <footer className="border-t border-white/5 py-10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 text-xs text-slate-600 sm:flex-row">
           <p>© {years + 2023} ANIMA — The Intelligence of Who You Are.</p>
-          <p>Face recognition is a trust layer. Not a tracking system.</p>
+          <p>No attendance tracking or face capture in the pilot.</p>
         </div>
       </footer>
     </main>

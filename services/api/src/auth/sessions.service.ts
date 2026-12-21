@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Redis } from 'ioredis';
 import { randomUUID } from 'crypto';
 
-import { REDIS } from '../redis/redis.module';
+import { REDIS } from '../redis/redis-token';
 import type { PersonEntity } from '../identity/person.entity';
 
 export type SessionMethod = 'passkey' | 'face';

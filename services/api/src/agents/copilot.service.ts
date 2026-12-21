@@ -7,7 +7,7 @@ import { MemoryService } from '../memory/memory.service';
 import { RagService } from '../rag/rag.service';
 import { TrustService } from '../trust/trust.service';
 import { TwinService } from '../twin/twin.service';
-import { Agent, AgentContext, AgentSource, AgentSpec, AgentTool } from './framework';
+import { Agent, AgentContext, AgentSource, AgentSpec, AgentTool, type AgentRunResult } from './framework';
 
 /**
  * ANIMA Copilot — ten specialized agents, each with its own tools and memory
@@ -135,21 +135,23 @@ export class CopilotService {
 
   /** All tools the agents can use. Each returns a summary + citations. */
   private tools(): AgentTool[] {
-    const withSources = (label: string, summary: string, extra: AgentSource[] = []): { summary: string; sources: AgentSource[] } => ({
+    const withSources = (_label: string, summary: string, extra: AgentSource[] = []): { summary: string; sources: AgentSource[] } => ({
       summary,
-      sources: [{ label, snippet: summary.slice(0, 200) }, ...extra],
+      sources: extra.length ? extra : [],
     });
 
     const memorySearch: AgentTool = {
       name: 'memory_search',
       description: 'Semantically search the person’s memories and interaction history.',
       run: async (ctx, query) => {
-        const rows = await this.memory.searchMemories(ctx.personId, query, 5);
+        const result = await this.memory.searchMemories(ctx.personId, query, 5);
+        if (result.status !== 'ok') return withSources('memory', result.message ?? 'Memory search is unavailable.');
+        const rows = result.items;
         if (rows.length === 0) {
           return withSources('memory', 'No matching memories found.');
         }
         const summary = rows.map((m) => `• ${m.title}: ${m.content}`).join('\n');
-        return withSources('memory', summary, rows.map((m) => ({ label: m.title, snippet: m.content.slice(0, 180) })));
+        return withSources('memory', summary, rows.map((m) => ({ kind: 'memory', refId: m.id, label: m.title, snippet: m.content.slice(0, 180), score: m.score })));
       },
     };
 
@@ -165,7 +167,7 @@ export class CopilotService {
         const projects = graph.nodes.filter((n) => n.type === 'Project');
         const skills = graph.nodes.filter((n) => n.type === 'Skill');
         const summary = `Galaxy contains ${graph.nodes.length} nodes and ${graph.edges.length} connections — ${people.length} people, ${projects.length} projects, ${skills.length} skills.`;
-        return withSources('knowledge graph', summary);
+        return withSources('knowledge graph', summary, [{ kind: 'graph', label: 'knowledge graph', snippet: summary.slice(0, 240) }]);
       },
     };
 
@@ -174,7 +176,7 @@ export class CopilotService {
       description: 'Search the person’s uploaded documents and answer with citations.',
       run: async (ctx, query) => {
         const result = await this.rag.ask(ctx.personId, query);
-        return withSources('documents', result.answer, result.sources.map((s) => ({ label: s.label, snippet: s.snippet })));
+        return withSources('documents', result.answer ?? result.generationNote ?? 'No answer.', result.sources.map((s) => ({ kind: 'document', refId: s.documentId, chunkIndex: s.chunkIndex, score: s.score, label: s.label, snippet: s.snippet })));
       },
     };
 
@@ -194,22 +196,21 @@ export class CopilotService {
           `Goals: ${twin.goals.map((g) => `${g.title} (${Math.round(g.progress * 100)}%)`).join(', ') || 'none yet'}`,
           `Interactions: ${twin.stats.interactions}, Memories: ${twin.stats.memories}, Documents: ${twin.stats.documents}`,
         ].join('\n');
-        return withSources('digital twin', summary);
+        return withSources('digital twin', summary, [{ kind: 'twin', label: 'digital twin', snippet: summary.slice(0, 240) }]);
       },
     };
 
     const trustStatus: AgentTool = {
       name: 'trust_status',
-      description: 'Read identity trust posture: scores and bound verification methods.',
+      description: 'Read recorded verification facts and bound methods.',
       run: async (ctx) => {
         const profile = await this.trust.getProfile(ctx.personId);
         const summary = [
-          `Identity confidence: ${Math.round(profile.identityScore * 100)}%`,
-          `Device posture: ${Math.round(profile.deviceScore * 100)}%`,
-          `Behavioral consistency: ${Math.round(profile.behavioralScore * 100)}%`,
+          `Last recorded verification: ${profile.lastVerificationMethod ?? 'none'}`,
+          `Face enrolled: ${profile.faceEnrolled ? 'yes' : 'no'}`,
           `Bound methods: ${profile.boundMethods.join(', ') || 'none yet'}`,
         ].join('\n');
-        return withSources('trust profile', summary);
+        return withSources('trust profile', summary, [{ kind: 'trust', label: 'trust profile', snippet: summary.slice(0, 240) }]);
       },
     };
 
@@ -221,12 +222,7 @@ export class CopilotService {
   }
 
   /** Route the message to the best agent and run it. */
-  async ask(personId: string, displayName: string, message: string): Promise<{
-    content: string;
-    agentId: AgentId;
-    toolCalls: Array<{ tool: string; args: string; result?: string; error?: string }>;
-    sources: AgentSource[];
-  }> {
+  async ask(personId: string, displayName: string, message: string): Promise<AgentRunResult & { agentName: string; routing: 'keyword' | 'default' }> {
     let best = this.agents.get('knowledge')!;
     let bestScore = 0;
     for (const agent of this.agents.values()) {
@@ -237,6 +233,6 @@ export class CopilotService {
       }
     }
     const result = await best.run(message, { personId, displayName } satisfies AgentContext);
-    return result;
+    return { ...result, agentName: best.specInfo.name, routing: bestScore > 0 ? 'keyword' : 'default' };
   }
 }
