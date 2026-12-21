@@ -6,7 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 import { clearAuth, getToken } from '@/lib/auth';
-import { ME } from '@/lib/graphql';
+import { LOGOUT, ME } from '@/lib/graphql';
+import { apolloClient } from '@/lib/apollo';
 
 const NAV = [
   { href: '/app', label: 'Twin', icon: '◈' },
@@ -27,9 +28,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [router]);
 
-  function handleLogout() {
-    clearAuth();
-    router.replace('/login');
+  async function handleLogout() {
+    try {
+      await apolloClient.mutate({ mutation: LOGOUT });
+    } catch {
+      // Local sign-out is still useful when the API cannot revoke the session.
+    } finally {
+      clearAuth();
+      await apolloClient.clearStore();
+      router.replace('/login');
+    }
   }
 
   const person = data?.me;
@@ -98,6 +106,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               {item.label}
             </Link>
           ))}
+          <button onClick={handleLogout} className="rounded-lg px-2 py-1.5 text-xs text-slate-300 lg:hidden">
+            Sign out
+          </button>
         </div>
       </div>
 

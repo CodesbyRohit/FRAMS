@@ -5,6 +5,8 @@ import { CurrentPerson } from '../common/current-person.decorator';
 import type { AuthenticatedPerson } from '../common/jwt-auth.guard';
 import { AgentDescriptorGql, AgentMessageGql } from '../graphql/models';
 import { IdentityService } from '../identity/identity.service';
+import { requireText } from '../common/validation';
+import { citationMarkers } from '../rag/citation-markers';
 import { CopilotService } from './copilot.service';
 
 @Resolver()
@@ -22,19 +24,19 @@ export class CopilotResolver {
     @Args('message') message: string,
   ): Promise<AgentMessageGql> {
     const identity = await this.identities.findById(person.personId);
-    const result = await this.copilot.ask(person.personId, identity.displayName, message);
+    const result = await this.copilot.ask(person.personId, identity.displayName, requireText(message, 'Message', { max: 4000 }));
     return {
       id: randomUUID(),
       role: 'assistant',
       content: result.content,
       agentId: result.agentId,
-      toolCalls: result.toolCalls.map((t) => ({
-        tool: t.tool,
-        args: t.args,
-        result: t.result ?? undefined,
-        error: t.error ?? undefined,
-      })),
-      sources: result.sources.map((s) => ({ label: s.label, snippet: s.snippet })),
+      agentName: result.agentName,
+      generated: result.generated,
+      generationNote: result.generated ? undefined : 'Evidence-only response.',
+      routing: result.routing,
+      toolCalls: result.toolCalls,
+      sources: result.sources.map((source, index) => ({ ...source, kind: source.kind ?? 'memory', index: index + 1 })),
+      ...citationMarkers(result.content, result.sources.length),
       createdAt: new Date().toISOString(),
     };
   }
@@ -46,6 +48,7 @@ export class CopilotResolver {
       name: a.name,
       description: a.description,
       keywords: a.keywords,
+      tools: a.toolNames,
     }));
   }
 }

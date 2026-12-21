@@ -22,4 +22,4 @@ COPY --from=build /repo/services/api/dist ./dist
 COPY --from=build /repo/services/api/node_modules ./node_modules
 COPY --from=build /repo/node_modules /repo/node_modules
 EXPOSE 4000
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/services/api/src/main.js"]

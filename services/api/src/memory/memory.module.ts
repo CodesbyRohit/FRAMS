@@ -10,7 +10,6 @@ import { MemoryEventEntity } from './memory-event.entity';
 import { MemoryIndexer } from './memory-indexer.service';
 import { MemoryResolver } from './memory.resolver';
 import { MemoryService } from './memory.service';
-import { SseController } from './sse.controller';
 
 @Module({
   imports: [
@@ -19,7 +18,6 @@ import { SseController } from './sse.controller';
     KnowledgeModule,
     RagModule,
   ],
-  controllers: [SseController],
   providers: [EventBus, MemoryService, MemoryIndexer, MemoryResolver],
   exports: [MemoryService, EventBus],
 })

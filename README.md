@@ -1,15 +1,12 @@
 # ANIMA — The Intelligence of Who You Are
 
-> An AI Digital Identity Intelligence Platform. A complete reinvention of FRAMS:
-> attendance deleted, face recognition reimagined as an independent **Trust
-> Service**, and the product rebuilt around an evolving **AI Digital Twin**.
+> ANIMA is an engineering handoff pilot within the FRAMS repository.
 
-## What it is
+## Try the handoff
 
-ANIMA gives every person a twin that continuously understands who they are —
-identity, memory, skills, goals, relationships, growth — learned from the work
-they already do. It is conversational (ten agents, one chat), spatial (a 3D
-knowledge galaxy), and explainable (every insight shows its evidence).
+Open `/handoff` to import plain-text or Markdown notes, choose excerpts, and export a brief with source filenames and line numbers. Files stay in the browser tab. The guided prototype at `/demo` uses fictional data and scripted answers; it needs no API or account.
+
+The wider ANIMA codebase also includes a digital twin, memory, and a knowledge graph. These are not required for the local handoff or claimed as production-ready. See the [pilot plan](docs/BUYER-PILOT.md) and [release gates](docs/PILOT-RELEASE-GATES.md).
 
 ## Repo layout
 
@@ -28,13 +25,11 @@ docs/              VISION · ARCHITECTURE · ROADMAP
 npm install
 cp .env.example .env        # set ANIMA_JWT_SECRET (≥ 32 chars)
 npm run infra:up            # postgres, neo4j, redis, qdrant
-npm run dev:trust           # Trust Service (:8090) — needs face_recognition
 npm run dev:api             # API (:4000)
 npm run dev:web             # Web (:3000)
 ```
 
-Then open **http://localhost:3000**, create your identity with a passkey, and
-enroll your face. The face never marks attendance — it just opens the door.
+Then open **http://localhost:3000**. Try the handoff first, or register with a passkey to explore the authenticated pilot. Face sign-in and enrollment are not exposed in this pilot.
 
 ## Documentation
 

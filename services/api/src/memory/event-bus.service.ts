@@ -2,7 +2,7 @@ import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { EventEmitter } from 'events';
 
-import { REDIS } from '../redis/redis.module';
+import { REDIS } from '../redis/redis-token';
 
 export type BusEvent =
   | { channel: 'memory.event.created'; payload: Record<string, unknown> }

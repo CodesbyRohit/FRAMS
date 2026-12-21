@@ -3,6 +3,7 @@ import { Args, Int, Query, Resolver } from '@nestjs/graphql';
 import { CurrentPerson } from '../common/current-person.decorator';
 import type { AuthenticatedPerson } from '../common/jwt-auth.guard';
 import { DocumentGql, RagResultGql } from '../graphql/models';
+import { requireText } from '../common/validation';
 import { RagService } from './rag.service';
 
 @Resolver()
@@ -31,12 +32,10 @@ export class RagResolver {
     @CurrentPerson() person: AuthenticatedPerson,
     @Args('query') query: string,
   ): Promise<RagResultGql> {
-    const result = await this.rag.ask(person.personId, query);
+    const result = await this.rag.ask(person.personId, requireText(query, 'Question', { max: 2000 }));
     return {
-      answer: result.answer,
-      sources: result.sources,
+      ...result,
       query,
-      latencyMs: result.latencyMs,
     };
   }
 
@@ -48,7 +47,7 @@ export class RagResolver {
     @Args('query') query: string,
     @Args('limit', { type: () => Int, nullable: true }) limit = 5,
   ): Promise<string[]> {
-    const hits = await this.rag.searchDocuments(person.personId, query, limit);
+    const hits = await this.rag.searchDocuments(person.personId, requireText(query, 'Search', { max: 2000 }), limit);
     return hits.map((h) => `[${h.title}] ${h.content.slice(0, 300)}`);
   }
 }

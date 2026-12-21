@@ -34,9 +34,10 @@ import { TwinModule } from './twin/twin.module';
       driver: ApolloDriver,
       useFactory: () => ({
         autoSchemaFile: join(process.cwd(), 'schema.gql'),
+        useGlobalPrefix: true,
         sortSchema: true,
-        playground: process.env.NODE_ENV !== 'production',
-        introspection: true,
+        playground: false,
+        introspection: process.env.NODE_ENV !== 'production',
         context: ({ req, res }: { req: Request; res: Response }) => ({ req, res }),
       }),
     }),

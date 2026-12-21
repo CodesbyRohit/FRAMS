@@ -31,12 +31,14 @@ export class KnowledgeResolver {
         type: e.type,
         properties: JSON.stringify(e.properties ?? {}),
       })),
+      status: graph.status,
+      truncated: graph.truncated,
       generatedAt: graph.generatedAt,
     };
   }
 
   @Query(() => Boolean, { description: 'Whether the knowledge graph backend is reachable.' })
-  knowledgeGraphAvailable(): boolean {
+  knowledgeGraphAvailable(): Promise<boolean> {
     return this.knowledge.isAvailable();
   }
 }

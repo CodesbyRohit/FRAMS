@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
+import { REDIS } from './redis-token';
 import { RateLimiter } from './rate-limiter.service';
 
 /**
@@ -9,7 +10,6 @@ import { RateLimiter } from './rate-limiter.service';
  * rate limiting and the event-bus side channel. Each API replica gets its own
  * connection.
  */
-export const REDIS = Symbol('ANIMA_REDIS');
 
 @Global()
 @Module({

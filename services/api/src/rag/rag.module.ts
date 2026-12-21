@@ -7,12 +7,14 @@ import { qdrantFactory, QDRANT } from './qdrant.provider';
 import { RagController } from './rag.controller';
 import { RagResolver } from './rag.resolver';
 import { RagService } from './rag.service';
+import { VectorStore } from './vector-store.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([DocumentEntity])],
   controllers: [RagController],
   providers: [
     RagService,
+    VectorStore,
     RagResolver,
     {
       provide: QDRANT,
@@ -20,6 +22,6 @@ import { RagService } from './rag.service';
       useFactory: qdrantFactory,
     },
   ],
-  exports: [RagService, QDRANT],
+  exports: [RagService, QDRANT, VectorStore],
 })
 export class RagModule {}
