@@ -90,7 +90,7 @@ export default function Enroll() {
         role: form.role,
         department: form.department.trim() || undefined,
         researchPapers: form.role === 'student' ? undefined : form.researchPapers || undefined,
-        ...(capture ? { faceDescriptor: capture.descriptor, faceImage: capture.image } : {}),
+        ...(capture ? { faceDescriptor: capture.descriptor, faceConsent: consent } : {}),
       };
       const { data } = await api.post('/users', payload);
       setCreated(data);
@@ -105,7 +105,7 @@ export default function Enroll() {
     }
   };
 
-  const canSave = form.name.trim() && (!capture || consent) && !busy;
+  const canSave = form.name.trim() && (!capture || (consent && form.role === 'student')) && !busy;
 
   return (
     <>
@@ -174,7 +174,7 @@ export default function Enroll() {
             {capture && (
               <label className="row" style={{ alignItems: 'flex-start', gap: 10, fontSize: 'var(--text-sm)' }}>
                 <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
-                <span className="secondary">This person has agreed to their face descriptor and a photo being stored for attendance verification, and knows they can ask for it to be deleted.</span>
+                <span className="secondary">This student agrees to store a face template for attendance. The preview photo stays in this tab. Faculty can record attendance without a camera.</span>
               </label>
             )}
           </div>

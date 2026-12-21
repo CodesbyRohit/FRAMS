@@ -163,7 +163,7 @@ test('verify: requires a staff session', async () => {
 test('verify: accepted match is marked present once, with stages and server-side date', async () => {
   const { token } = await h.makeUser('faculty');
   const { user } = await enroll(3);
-  const body = { descriptor: h.syntheticDescriptor(3, 0.2), signals: h.goodSignals };
+  const body = { userId: user._id, consent: true, descriptor: h.syntheticDescriptor(3, 0.2), signals: h.goodSignals };
 
   const res = await api.post('/api/verify').set(h.auth(token)).send(body);
   assert.equal(res.status, 201);
@@ -185,7 +185,7 @@ test('verify: accepted match is marked present once, with stages and server-side
 test('verify: concurrent submissions still produce exactly one record', async () => {
   const { token } = await h.makeUser('faculty');
   const { user } = await enroll(4);
-  const body = { descriptor: h.syntheticDescriptor(4), signals: h.goodSignals };
+  const body = { userId: user._id, consent: true, descriptor: h.syntheticDescriptor(4), signals: h.goodSignals };
   const results = await Promise.all([1, 2, 3, 4].map(() => api.post('/api/verify').set(h.auth(token)).send(body)));
   assert.equal(results.filter((r) => r.body.decision === 'marked').length, 1);
   assert.equal(results.filter((r) => r.body.decision === 'already_marked').length, 3);
@@ -194,8 +194,8 @@ test('verify: concurrent submissions still produce exactly one record', async ()
 
 test('verify: uncertain match goes to review instead of being marked present', async () => {
   const { token } = await h.makeUser('faculty');
-  await enroll(5);
-  const res = await api.post('/api/verify').set(h.auth(token)).send({ descriptor: h.syntheticDescriptor(5, 0.55), signals: h.goodSignals });
+  const { user } = await enroll(5);
+  const res = await api.post('/api/verify').set(h.auth(token)).send({ userId: user._id, consent: true, descriptor: h.syntheticDescriptor(5, 0.55), signals: h.goodSignals });
   assert.equal(res.body.decision, 'pending_review');
   const record = await h.Attendance.findById(res.body.record.id);
   assert.equal(record.status, 'pending_review');
@@ -204,34 +204,48 @@ test('verify: uncertain match goes to review instead of being marked present', a
 
 test('verify: no match creates nothing', async () => {
   const { token } = await h.makeUser('faculty');
-  await enroll(6);
-  const res = await api.post('/api/verify').set(h.auth(token)).send({ descriptor: h.syntheticDescriptor(6, 0.9), signals: h.goodSignals });
+  const { user } = await enroll(6);
+  const res = await api.post('/api/verify').set(h.auth(token)).send({ userId: user._id, consent: true, descriptor: h.syntheticDescriptor(6, 0.9), signals: h.goodSignals });
   assert.equal(res.body.decision, 'no_match');
+  assert.equal(await h.Attendance.countDocuments(), 0);
+});
+
+test('verify: requires consent and never searches for a different enrolled person', async () => {
+  const { token } = await h.makeUser('faculty');
+  const { user } = await enroll(1);
+  await enroll(10);
+  const body = { descriptor: h.syntheticDescriptor(10), signals: h.goodSignals };
+  assert.equal((await api.post('/api/verify').set(h.auth(token)).send({ ...body, consent: true })).status, 400);
+  assert.equal((await api.post('/api/verify').set(h.auth(token)).send({ ...body, userId: user._id })).status, 400);
+  const wrong = await api.post('/api/verify').set(h.auth(token)).send({ ...body, userId: user._id, consent: true });
+  assert.equal(wrong.body.decision, 'no_match');
+  assert.equal(wrong.body.user, undefined);
   assert.equal(await h.Attendance.countDocuments(), 0);
 });
 
 test('verify: incomplete liveness and multiple faces are rejected before matching', async () => {
   const { token } = await h.makeUser('faculty');
-  await enroll(7);
+  const { user } = await enroll(7);
   const d = h.syntheticDescriptor(7);
-  const noBlink = await api.post('/api/verify').set(h.auth(token)).send({ descriptor: d, signals: { ...h.goodSignals, blinkCount: 0 } });
+  const noBlink = await api.post('/api/verify').set(h.auth(token)).send({ userId: user._id, consent: true, descriptor: d, signals: { ...h.goodSignals, blinkCount: 0 } });
   assert.equal(noBlink.body.decision, 'liveness_incomplete');
-  const many = await api.post('/api/verify').set(h.auth(token)).send({ descriptor: d, signals: { ...h.goodSignals, faceCount: 2 } });
+  const many = await api.post('/api/verify').set(h.auth(token)).send({ userId: user._id, consent: true, descriptor: d, signals: { ...h.goodSignals, faceCount: 2 } });
   assert.equal(many.body.decision, 'multiple_faces');
   assert.equal(await h.Attendance.countDocuments(), 0);
 });
 
 test('verify: malformed descriptor or signals return 400', async () => {
   const { token } = await h.makeUser('faculty');
-  assert.equal((await api.post('/api/verify').set(h.auth(token)).send({ descriptor: [1], signals: h.goodSignals })).status, 400);
-  assert.equal((await api.post('/api/verify').set(h.auth(token)).send({ descriptor: h.syntheticDescriptor(1), signals: { frames: -1 } })).status, 400);
+  const { user } = await enroll(1);
+  assert.equal((await api.post('/api/verify').set(h.auth(token)).send({ userId: user._id, consent: true, descriptor: [1], signals: h.goodSignals })).status, 400);
+  assert.equal((await api.post('/api/verify').set(h.auth(token)).send({ userId: user._id, consent: true, descriptor: h.syntheticDescriptor(1), signals: { frames: -1 } })).status, 400);
 });
 
 test('verify: behavior deviation is sent to review, not silently dropped', async () => {
   const { token } = await h.makeUser('faculty');
   const { user } = await enroll(8);
   await h.User.updateOne({ _id: user._id }, { behaviorProfile: { blinkRate: 0.9, movementPattern: 100, stabilityScore: 1, avgScanTime: 9000, adaptiveThreshold: 0.75 } });
-  const res = await api.post('/api/verify').set(h.auth(token)).send({ descriptor: h.syntheticDescriptor(8), signals: h.goodSignals });
+  const res = await api.post('/api/verify').set(h.auth(token)).send({ userId: user._id, consent: true, descriptor: h.syntheticDescriptor(8), signals: h.goodSignals });
   assert.equal(res.body.decision, 'pending_review');
   assert.ok(res.body.stages.risk.reasons.includes('behavior_deviation'));
   const after = await h.User.findById(user._id);
@@ -242,8 +256,8 @@ test('verify: behavior deviation is sent to review, not silently dropped', async
 
 test('review: faculty confirm moves record to present and is audited', async () => {
   const { token } = await h.makeUser('faculty');
-  await enroll(9);
-  const v = await api.post('/api/verify').set(h.auth(token)).send({ descriptor: h.syntheticDescriptor(9, 0.55), signals: h.goodSignals });
+  const { user } = await enroll(9);
+  const v = await api.post('/api/verify').set(h.auth(token)).send({ userId: user._id, consent: true, descriptor: h.syntheticDescriptor(9, 0.55), signals: h.goodSignals });
   const queue = await api.get('/api/attendance/review-queue').set(h.auth(token));
   assert.equal(queue.body.length, 1);
 

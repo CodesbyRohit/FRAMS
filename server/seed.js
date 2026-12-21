@@ -9,7 +9,7 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 const { seedDemoAccounts } = require('./lib/demo');
 
-if (process.env.FRAMS_SEED_DEMO !== 'true') {
+if (process.env.NODE_ENV === 'production' || process.env.FRAMS_SEED_DEMO !== 'true') {
   console.error('Refusing to seed: set FRAMS_SEED_DEMO=true to create demo accounts with publicly known passwords.');
   process.exit(1);
 }

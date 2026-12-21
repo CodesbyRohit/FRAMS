@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Camera, CameraOff, CheckCircle2, Clock, Eye, Image as ImageIcon, RefreshCw, ScanFace, ShieldQuestion, UserX, Users, Volume2, VolumeX, XCircle,
+  Camera, CameraOff, CheckCircle2, Clock, Eye, RefreshCw, ScanFace, ShieldQuestion, UserX, Users, Volume2, VolumeX, XCircle,
 } from 'lucide-react';
 import api from '../services/api';
 import { faceService } from '../services/faceService';
@@ -12,7 +12,6 @@ import { errorMessage, isoDate, SIGNAL_TEXT } from '../lib/format';
 import { Card, Notice, PageHeader, Pill, StatusPill } from '../ui';
 
 const DETECT_INTERVAL_MS = 150;
-const RESULT_HOLD_MS = 6000;
 const FACE_LOST_RESET_MS = 1200;
 // Shown until the first detection pass completes (the first inference can take seconds).
 const SEARCHING = { code: 'searching', text: 'Looking for a face…' };
@@ -55,15 +54,17 @@ export default function Verify() {
   const lastSeenRef = useRef(0);
   const lastBrightnessRef = useRef({ at: 0, value: null });
   const busyRef = useRef(false);
-  const holdTimerRef = useRef(null);
 
   // phase: idle | loading | camera | scanning | submitting | result | error
+  const [people, setPeople] = useState([]);
+  const [personId, setPersonId] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [rosterError, setRosterError] = useState('');
   const [phase, setPhase] = useState('idle');
   const [failure, setFailure] = useState(null); // { kind, title, text }
   const [quality, setQuality] = useState(null);
   const [progress, setProgress] = useState({ frames: 0, movement: 0, blink: 0 });
   const [result, setResult] = useState(null);
-  const [photo, setPhoto] = useState(null);
   const [todayCount, setTodayCount] = useState(null);
   const [session, setSession] = useState([]);
   const [voice, setVoice] = useState(voiceService.isEnabled());
@@ -76,6 +77,11 @@ export default function Verify() {
   }, []);
 
   useEffect(() => { refreshCount(); }, [refreshCount]);
+
+  useEffect(() => {
+    api.get('/users').then(({ data }) => setPeople(data.filter((u) => u.role === 'student' && u.faceEnrolledAt)))
+      .catch(() => setRosterError('Could not load enrolled students. Use manual check-in.'));
+  }, []);
 
   const say = (text) => text && voiceService.speak(text, true);
 
@@ -91,7 +97,6 @@ export default function Verify() {
 
   const shutdown = useCallback(() => {
     stopLoop();
-    clearTimeout(holdTimerRef.current);
     stopStream(streamRef.current);
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -130,24 +135,18 @@ export default function Verify() {
 
   const submit = async (descriptor) => {
     const signals = live.toSignals(trackerRef.current);
-    stopLoop();
+    shutdown();
     setPhase('submitting');
     try {
-      const { data } = await api.post('/verify', { descriptor: Array.from(descriptor), signals });
-      if (data.decision === 'liveness_incomplete') {
-        // Client and server gates disagree (shouldn't happen) — keep collecting.
-        resetTracking();
-        setPhase('scanning');
-        startLoop();
-        return;
-      }
+      const { data } = await api.post('/verify', { userId: personId, consent, descriptor: Array.from(descriptor), signals });
       setResult(data);
       setPhase('result');
       say(OUTCOME[data.decision]?.say);
       setSession((s) => [{ at: new Date(), decision: data.decision, name: data.user?.name }, ...s].slice(0, 8));
       if (data.decision === 'marked') refreshCount();
-      holdTimerRef.current = setTimeout(nextPerson, RESULT_HOLD_MS);
+      shutdown();
     } catch (err) {
+      shutdown();
       setResult({ decision: 'error', message: errorMessage(err, 'The server could not process this scan.') });
       setPhase('result');
     }
@@ -208,20 +207,17 @@ export default function Verify() {
   }
 
   function nextPerson() {
-    clearTimeout(holdTimerRef.current);
     setResult(null);
-    setPhoto(null);
     resetTracking();
     setQuality(SEARCHING);
-    if (streamRef.current) {
-      setPhase('scanning');
-      startLoop();
-    } else {
-      setPhase('idle');
-    }
+    shutdown();
+    setPersonId('');
+    setConsent(false);
+    setPhase('idle');
   }
 
   const start = async () => {
+    if (!personId || !consent) return;
     setFailure(null);
     setPhase('loading');
     try {
@@ -234,11 +230,13 @@ export default function Verify() {
     setPhase('camera');
     try {
       const stream = await openCamera();
-      streamRef.current = stream;
       const video = videoRef.current;
+      if (!video) { stopStream(stream); return; }
+      streamRef.current = stream;
       video.srcObject = stream;
       await video.play();
     } catch (err) {
+      shutdown();
       const kind = classifyCameraError(err);
       setFailure({ kind, ...CAMERA_ERRORS[kind] });
       setPhase('error');
@@ -254,18 +252,9 @@ export default function Verify() {
     shutdown();
     setResult(null);
     setQuality(null);
+    setConsent(false);
     resetTracking();
     setPhase('idle');
-  };
-
-  const showPhoto = async () => {
-    try {
-      const { data } = await api.get(`/users/${result.user.id}/photo`);
-      setPhoto(data.faceImage);
-      clearTimeout(holdTimerRef.current); // keep the result up while the operator compares
-    } catch (err) {
-      setPhoto({ error: errorMessage(err) });
-    }
   };
 
   const toggleVoice = () => {
@@ -274,7 +263,7 @@ export default function Verify() {
   };
 
   // ---- Stage model (what the rail shows) ----
-  const cameraOn = ['scanning', 'submitting', 'result'].includes(phase);
+  const cameraOn = phase === 'scanning';
   const livenessDone = progress.frames >= 1 && progress.movement >= 1 && progress.blink >= 1;
   const server = result?.stages;
   const stageState = {
@@ -289,7 +278,7 @@ export default function Verify() {
     camera: cameraOn ? 'Camera active. Video stays on this device.' : phase === 'loading' ? 'Loading face models…' : phase === 'camera' ? 'Waiting for camera permission…' : 'Camera is off',
     quality: phase === 'scanning' ? (quality?.text ?? 'One clear face in view') : server?.detection?.detail ?? 'Checks for one well-lit face',
     liveness: server?.liveness?.detail ?? 'Blink once and move your head slightly — measured in this browser',
-    match: server?.match ? `${server.match.detail}${server.match.confidence != null ? ` · similarity ${server.match.confidence}%` : ''}` : phase === 'submitting' ? 'Comparing with enrolled profiles on the server…' : 'Done by the server, not this browser',
+    match: server?.match ? `${server.match.detail}${server.match.confidence != null ? ` · similarity ${server.match.confidence}%` : ''}` : phase === 'submitting' ? 'Comparing with the selected student’s template…' : 'Done by the server, not this browser',
     risk: server?.risk ? `${server.risk.detail}${server.risk.learning ? ' · first scan, learning baseline' : ''}` : 'Rule-based signals; never proof of fraud',
     decision: server?.decision?.detail ?? 'Recorded only after every check above',
   };
@@ -301,7 +290,7 @@ export default function Verify() {
       <PageHeader
         eyebrow="Verification kiosk"
         title="Verify attendance"
-        description="One person at a time looks at the camera. The browser measures blink and head movement; the server matches the face and decides."
+        description="Select one student. The server compares only that student’s template."
         actions={
           <>
             <button className="btn btn-ghost" onClick={toggleVoice} aria-pressed={voice}>
@@ -309,11 +298,25 @@ export default function Verify() {
             </button>
             {cameraOn
               ? <button className="btn btn-danger" onClick={stop}><CameraOff size={16} aria-hidden="true" /> Stop camera</button>
-              : <button className="btn btn-primary" onClick={start} disabled={phase === 'loading' || phase === 'camera'}><Camera size={16} aria-hidden="true" /> Start camera</button>}
+              : <button className="btn btn-primary" onClick={start} disabled={!personId || !consent || !['idle', 'error'].includes(phase)}><Camera size={16} aria-hidden="true" /> Start camera</button>}
           </>
         }
       />
 
+      <Card title="Choose how to check in">
+        <div className="card-body stack">
+          <label htmlFor="verify-student">Student claiming attendance</label>
+          <select id="verify-student" value={personId} disabled={!['idle', 'error'].includes(phase)}
+            onChange={(e) => { setPersonId(e.target.value); setConsent(false); }}>
+            <option value="">Select an enrolled student</option>
+            {people.map((u) => <option key={u._id} value={u._id}>{u.name} ({u.email})</option>)}
+          </select>
+          <label><input type="checkbox" checked={consent} disabled={!['idle', 'error'].includes(phase)}
+            onChange={(e) => setConsent(e.target.checked)} /> The student agrees to this face scan.</label>
+          {rosterError && <span role="alert">{rosterError}</span>}
+          <Link to="/records">Use faculty manual check-in instead</Link>
+        </div>
+      </Card>
       <div className="verify-layout">
         <div className="stack">
           <div className="viewport">
@@ -322,14 +325,14 @@ export default function Verify() {
             <canvas ref={probeRef} hidden />
             {cameraOn && <div className="reticle" aria-hidden="true" />}
 
-            {!cameraOn && (
+            {!cameraOn && !['result', 'submitting'].includes(phase) && (
               <div className="viewport-overlay">
                 {phase === 'error' ? (
                   <div className="stack" style={{ alignItems: 'center', maxWidth: 420 }} role="alert">
                     <div className="empty-icon" style={{ color: 'var(--danger)' }}><CameraOff size={18} aria-hidden="true" /></div>
                     <strong>{failure?.title}</strong>
                     <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>{failure?.text}</p>
-                    <button className="btn" onClick={start}><RefreshCw size={14} aria-hidden="true" /> Try again</button>
+                    <button className="btn" onClick={start} disabled={!personId || !consent}><RefreshCw size={14} aria-hidden="true" /> Try again</button>
                   </div>
                 ) : phase === 'loading' || phase === 'camera' ? (
                   <div className="stack" style={{ alignItems: 'center' }} role="status">
@@ -342,9 +345,9 @@ export default function Verify() {
                     <strong>Before you start</strong>
                     <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
                       The camera image is processed in this browser and is not uploaded or stored. Only a 128-number face descriptor and the
-                      blink/movement measurements are sent to the FRAMS server to find a match.
+                      blink/movement measurements are sent to the FRAMS server to check the selected identity.
                     </p>
-                    <button className="btn btn-primary" onClick={start}><Camera size={16} aria-hidden="true" /> Start camera</button>
+                    <button className="btn btn-primary" onClick={start} disabled={!personId || !consent}><Camera size={16} aria-hidden="true" /> Start camera</button>
                   </div>
                 )}
               </div>
@@ -380,12 +383,8 @@ export default function Verify() {
                     {result.stages.risk.reasons.map((r) => <li key={r}>{SIGNAL_TEXT[r] || r}</li>)}
                   </ul>
                 )}
-                {photo && (photo.error
-                  ? <span className="field-error">{photo.error}</span>
-                  : <img src={photo} alt={`Enrollment photo of ${result.user?.name}`} style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--border-strong)' }} />)}
                 <div className="row">
                   <button className="btn btn-primary btn-sm" onClick={nextPerson}>Next person</button>
-                  {result.user && !photo && <button className="btn btn-sm" onClick={showPhoto}><ImageIcon size={14} aria-hidden="true" /> Compare with enrollment photo</button>}
                   {result.decision === 'pending_review' && <Link className="btn btn-sm btn-ghost" to="/review">Open review queue</Link>}
                 </div>
               </div>

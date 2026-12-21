@@ -6,9 +6,6 @@ const { isValidDescriptor } = require('../lib/biometrics');
 const { badRequest, notFound, assertObjectId } = require('../lib/http');
 
 const ROLES = ['admin', 'faculty', 'student'];
-const MAX_FACE_IMAGE_CHARS = 1_500_000; // ~1.1 MB JPEG as base64
-const FACE_IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-
 const summary = (u) => ({
   _id: u._id,
   name: u.name,
@@ -58,7 +55,7 @@ const createUser = async (req, res) => {
   const role = body.role ? String(body.role).toLowerCase() : 'student';
   let email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   let password = typeof body.password === 'string' ? body.password : '';
-  const { faceDescriptor, faceImage, department } = body;
+  const { faceDescriptor, faceImage, faceConsent, department } = body;
 
   if (!name || name.length > 120) throw badRequest('Name is required (max 120 characters)');
   if (!ROLES.includes(role)) throw badRequest('Role must be admin, faculty or student');
@@ -67,8 +64,9 @@ const createUser = async (req, res) => {
   if (faceDescriptor != null && !isValidDescriptor(faceDescriptor)) {
     throw badRequest('Face data is malformed. Capture the face again.');
   }
-  if (faceImage != null && (typeof faceImage !== 'string' || faceImage.length > MAX_FACE_IMAGE_CHARS || !FACE_IMAGE_RE.test(faceImage))) {
-    throw badRequest('Enrollment photo must be a JPEG, PNG or WebP image under 1 MB');
+  if (faceImage != null) throw badRequest('Enrollment photos are not accepted');
+  if (faceDescriptor != null && (role !== 'student' || faceConsent !== true)) {
+    throw badRequest('Face enrollment requires a student and explicit consent');
   }
   const researchPapers = body.researchPapers === '' || body.researchPapers == null ? 0 : Number(body.researchPapers);
   if (!Number.isInteger(researchPapers) || researchPapers < 0) throw badRequest('Research papers must be a whole number');
@@ -100,7 +98,6 @@ const createUser = async (req, res) => {
     department: typeof department === 'string' ? department.trim().slice(0, 120) : undefined,
     researchPapers,
     faceDescriptor: hasFace ? faceDescriptor : undefined,
-    faceImage: hasFace ? faceImage : undefined,
     faceEnrolledAt: hasFace ? new Date() : undefined,
   });
 

@@ -24,7 +24,7 @@ const setup = async () => {
 
 const teardown = async () => {
   await mongoose.disconnect();
-  await mongo.stop();
+  await mongo?.stop();
 };
 
 const reset = async () => {

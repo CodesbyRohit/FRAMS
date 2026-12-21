@@ -2,7 +2,7 @@ const User = require('../models/User');
 const Attendance = require('../models/Attendance');
 const audit = require('../lib/audit');
 const bio = require('../lib/biometrics');
-const { badRequest, localDate, localTime, isDuplicateKey } = require('../lib/http');
+const { badRequest, assertObjectId, localDate, localTime, isDuplicateKey } = require('../lib/http');
 
 const num = (v, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -29,7 +29,9 @@ const stage = (status, detail, extra = {}) => ({ status, detail, ...extra });
 
 // POST /api/verify — called by a signed-in faculty/admin kiosk.
 const verify = async (req, res) => {
-  const { descriptor, signals: rawSignals } = req.body || {};
+  const { userId, consent, descriptor, signals: rawSignals } = req.body || {};
+  assertObjectId(userId, 'userId');
+  if (consent !== true) throw badRequest('Explicit consent is required for each face scan');
   if (!bio.isValidDescriptor(descriptor)) throw badRequest('Face descriptor must be 128 finite numbers');
   const signals = parseSignals(rawSignals);
 
@@ -56,29 +58,23 @@ const verify = async (req, res) => {
     return res.json({ decision: 'liveness_incomplete', stages });
   }
 
-  const candidates = await User.find(
-    { faceDescriptor: { $exists: true, $ne: [] } },
-    { name: 1, role: 1, behaviorProfile: 1, riskProfile: 1 }
-  ).select('+faceDescriptor');
-
-  const { best, second } = bio.findBestMatch(descriptor, candidates.map((u) => ({ id: String(u._id), descriptor: u.faceDescriptor })));
-  const matchClass = bio.classifyMatch(best?.distance);
+  // Compare only with the identity selected at the kiosk, never the roster.
+  const user = await User.findOne({ _id: userId, role: 'student', faceEnrolledAt: { $ne: null } })
+    .select('+faceDescriptor');
+  const distance = bio.isValidDescriptor(user?.faceDescriptor) ? bio.euclidean(descriptor, user.faceDescriptor) : null;
+  const matchClass = bio.classifyMatch(distance);
 
   if (matchClass === 'none') {
-    stages.match = stage('failed', candidates.length ? 'Face does not match any enrolled profile' : 'No faces are enrolled yet');
-    stages.decision = stage('failed', 'Not recorded. If this person is enrolled, try better lighting or re-enroll them.');
-    await audit(req, 'verify.no_match', { details: { enrolledProfiles: candidates.length } });
+    stages.match = stage('failed', 'No match for the selected student');
+    stages.decision = stage('failed', 'Nothing was recorded. Ask faculty for manual check-in.');
+    await audit(req, 'verify.no_match', { targetType: 'user', targetId: userId });
     return res.json({ decision: 'no_match', stages });
   }
 
-  const user = candidates.find((u) => String(u._id) === best.id);
-  const confidence = bio.confidenceFromDistance(best.distance);
-  const ambiguous = Boolean(second && second.distance <= bio.MATCH_ACCEPT_MAX_DISTANCE &&
-    second.distance - best.distance < bio.AMBIGUITY_MARGIN);
-
+  const confidence = bio.confidenceFromDistance(distance);
   stages.match = stage(matchClass === 'accepted' ? 'passed' : 'uncertain',
-    matchClass === 'accepted' ? 'Matched an enrolled profile' : 'Possible match, below the automatic-acceptance threshold',
-    { confidence, ambiguous });
+    matchClass === 'accepted' ? 'Matched the selected student' : 'Possible match, below the automatic-acceptance threshold',
+    { confidence });
 
   const stored = user.behaviorProfile || {};
   const adaptiveThreshold = stored.adaptiveThreshold || bio.DEFAULT_ADAPTIVE_THRESHOLD;
@@ -99,11 +95,10 @@ const verify = async (req, res) => {
   // stored; everything else silently failed. Uncertain outcomes now go to a human.
   const reviewReasons = [];
   if (matchClass === 'uncertain') reviewReasons.push('uncertain_match');
-  if (ambiguous) reviewReasons.push('ambiguous_match');
   if (!behaviorOk) reviewReasons.push('behavior_deviation');
   if (risk.level === 'HIGH') reviewReasons.push('high_risk');
 
-  const pending = matchClass === 'uncertain' || !behaviorOk;
+  const pending = reviewReasons.length > 0;
   const now = new Date();
 
   let record;
@@ -115,7 +110,7 @@ const verify = async (req, res) => {
       date: localDate(now),
       time: localTime(now),
       confidenceScore: confidence,
-      matchDistance: Number(best.distance.toFixed(4)),
+      matchDistance: Number(distance.toFixed(4)),
       status: pending ? 'pending_review' : 'present',
       method: 'face',
       liveness: { frames: signals.frames, blinkCount: signals.blinkCount, movementScore: signals.movementScore, scanTimeMs: signals.scanTimeMs, source: 'client' },

@@ -19,13 +19,13 @@ const seedDemoAccounts = async () => {
 
 // The original server re-created these accounts with known passwords on every
 // start. Turning seeding off does not remove them from an existing database.
-const warnAboutDefaultPasswords = async () => {
+const assertNoDefaultPasswords = async () => {
   for (const a of DEMO_ACCOUNTS) {
     const user = await User.findOne({ email: a.email });
     if (user && (await user.matchPassword(a.password))) {
-      console.warn(`[SECURITY] ${a.email} still uses its publicly known default password. Change it or delete the account.`);
+      throw new Error('Known demo credentials remain in this database. Reset or remove the demo accounts before startup.');
     }
   }
 };
 
-module.exports = { DEMO_ACCOUNTS, seedDemoAccounts, warnAboutDefaultPasswords };
+module.exports = { DEMO_ACCOUNTS, seedDemoAccounts, assertNoDefaultPasswords };

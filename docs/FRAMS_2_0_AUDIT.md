@@ -14,7 +14,6 @@ _Method: read-only inspection of the working tree, `git` metadata, and execution
 | Staged changes | `package.json`, `package-lock.json`, `src/main.jsx` (Vercel Speed Insights) |
 | Untracked user files | `PRESENTATION_GUIDE.md`, `SYSTEM_DESIGN.md`, `src/components/DebugPanel.jsx`, `src/components/McuVfxIntro.jsx`, `src/services/{audioService,observabilityService,voiceService}.js` |
 | Last user activity | 2026-03-27 |
-| Related local projects | `~/FRAMS/anima` (Aug 2026, "complete reinvention of FRAMS — attendance deleted"), `~/FRAMS/backend` (FastAPI), `~/FRAMS2.0` (non-git copy), `~/Physics/frams` (different repo). **Not modified by this audit.** |
 
 > The audit describes the **working tree** (the user's current version), not `HEAD`.
 
