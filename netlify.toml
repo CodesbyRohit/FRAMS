@@ -1,7 +1,9 @@
 [build]
   base = "."
   command = "npm run build --workspace @anima/web"
-  publish = "services/web/.next"
+  publish = "services/web/out"
 
 [build.environment]
   NODE_VERSION = "22"
+  ANIMA_STATIC_PREVIEW = "1"
+  NETLIFY_NEXT_PLUGIN_SKIP = "true"

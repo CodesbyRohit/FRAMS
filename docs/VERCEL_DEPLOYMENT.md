@@ -98,7 +98,7 @@ as the workspace build so the Vercel framework can resolve it. The independent
 API project should continue to point to `services/api`; this is not its build config.
 
 For Netlify, the root `netlify.toml` declares the web workspace command and Next.js
-output directory. Keep the Netlify Base Directory at the repository root for this
+static output directory (`services/web/out`). The local-document showcase exports real HTML for `/handoff/` and `/demo/` rather than publishing raw Next.js build artifacts. Keep the Netlify Base Directory at the repository root for this
 layout. Do not use the monorepo's full API + web build command for a frontend preview.
 
 A successful preview build does not establish hosted API availability. For hosted
