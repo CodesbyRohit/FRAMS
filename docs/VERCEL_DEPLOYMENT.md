@@ -87,3 +87,20 @@ tsc --noEmit      → exit 0
 next build        → Compiled successfully · Linting and checking validity of types ✓
                   → 10/10 static routes (/, /login, /register, /app, /app/copilot, /app/galaxy, /app/memory, /_not-found)
 ```
+
+## Review branch: repository-root projects and Netlify
+
+For a frontend project whose dashboard Root Directory is blank (repository root),
+use the versioned root `vercel.json`. It chooses Next.js explicitly, installs
+the workspace from the root lockfile, builds only `@anima/web`, and takes
+the output from `services/web/.next`. The root declares the same Next.js version
+as the workspace build so the Vercel framework can resolve it. The independent
+API project should continue to point to `services/api`; this is not its build config.
+
+For Netlify, the root `netlify.toml` declares the web workspace command and Next.js
+output directory. Keep the Netlify Base Directory at the repository root for this
+layout. Do not use the monorepo's full API + web build command for a frontend preview.
+
+A successful preview build does not establish hosted API availability. For hosted
+account flows, set the preview API endpoint and validate the corresponding WebAuthn
+origin and relying-party ID. The local-document handoff does not need the API.

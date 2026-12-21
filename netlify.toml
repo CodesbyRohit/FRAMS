@@ -1,0 +1,7 @@
+[build]
+  base = "."
+  command = "npm run build --workspace @anima/web"
+  publish = "services/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
