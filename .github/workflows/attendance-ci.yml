@@ -1,0 +1,39 @@
+name: Attendance CI
+
+on:
+  push:
+    branches: [frams-2.0, 'review/frams-*']
+  pull_request:
+    branches: [frams-2.0, 'review/frams-*', main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: attendance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm --prefix server ci --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm --prefix server audit --omit=dev --audit-level=high
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+        env:
+          MONGOMS_DOWNLOAD_DIR: ${{ runner.temp }}/mongodb-binaries
+          MONGOMS_VERSION: '7.0.24'
