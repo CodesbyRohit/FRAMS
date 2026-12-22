@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarCheck, Clock, MessageSquareWarning, ShieldQuestion } from 'lucide-react';
 import api from '../services/api';
@@ -16,6 +17,23 @@ const load = async () => {
 export default function MyAttendance() {
   const { user } = useAuth();
   const { data, error, loading, reload } = useResource(load);
+  const [confirmWithdraw, setConfirmWithdraw] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawn, setWithdrawn] = useState(false);
+  const [privacyError, setPrivacyError] = useState('');
+  const withdraw = async () => {
+    setWithdrawing(true);
+    setPrivacyError('');
+    try {
+      await api.delete('/users/me/biometrics', { data: { confirm: true } });
+      setWithdrawn(true);
+      setConfirmWithdraw(false);
+    } catch (err) {
+      setPrivacyError(errorMessage(err, 'Could not remove your face template. Please try again.'));
+    } finally {
+      setWithdrawing(false);
+    }
+  };
 
   const header = (
     <PageHeader eyebrow="My attendance" title={`Hello, ${user.name?.split(' ')[0] ?? ''}`}
@@ -47,6 +65,21 @@ export default function MyAttendance() {
         </div>
 
         <Notice tone="info">FRAMS doesn’t know your class timetable, so it can’t show an attendance percentage — only the days it has recorded.</Notice>
+
+        <Card title="Face verification choices">
+          <div className="card-body stack">
+            <p className="secondary">Face verification is optional. Faculty can mark attendance manually, and your existing records stay available in FRAMS.</p>
+            {withdrawn ? <p role="status">Face template removed. Your account is still active.</p>
+              : confirmWithdraw ? <>
+                <p>Remove your saved face template and any legacy enrollment photo? A future face scan will require enrollment again.</p>
+                <div className="row">
+                  <button className="btn btn-danger" disabled={withdrawing} onClick={withdraw}>Confirm removal</button>
+                  <button className="btn" disabled={withdrawing} onClick={() => setConfirmWithdraw(false)}>Cancel</button>
+                </div>
+              </> : <div><button className="btn" onClick={() => setConfirmWithdraw(true)}>Remove my face enrollment</button></div>}
+            {privacyError && <p role="alert">{privacyError}</p>}
+          </div>
+        </Card>
 
         <Card title="Last 35 days" sub="Each square is a day">
           <div className="card-body stack">

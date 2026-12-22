@@ -5,7 +5,7 @@ dotenv.config({ path: path.join(__dirname, '.env') });
 
 const connectDB = require('./config/db');
 const { createApp } = require('./app');
-const { seedDemoAccounts, assertNoDefaultPasswords } = require('./lib/demo');
+const { assertNoDefaultPasswords } = require('./lib/demo');
 
 const start = async () => {
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
@@ -22,11 +22,9 @@ const start = async () => {
   }
   await connectDB();
 
+  await assertNoDefaultPasswords();
   if (process.env.FRAMS_SEED_DEMO === 'true') {
-    await seedDemoAccounts();
-    console.warn('[DEMO] Demo mode is ON. Do not use this configuration with real people.');
-  } else {
-    await assertNoDefaultPasswords();
+    console.warn('[DEMO] Synthetic demo mode. Run the explicit seed command to create accounts.');
   }
 
   const PORT = process.env.PORT || 5000;

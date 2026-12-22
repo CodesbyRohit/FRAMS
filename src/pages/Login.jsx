@@ -80,7 +80,7 @@ export default function Login() {
           {health.state === 'down' && <Notice tone="danger" title="Server unreachable.">Sign-in will fail until the FRAMS API is running.</Notice>}
           {health.demoMode && (
             <Notice tone="warning" title="Demo environment.">
-              Demo accounts: <span className="mono">admin@frams.edu</span>, <span className="mono">faculty@frams.edu</span>, <span className="mono">student@frams.edu</span> with passwords <span className="mono">admin@123</span> / <span className="mono">faculty@123</span> / <span className="mono">student@123</span>.
+              Synthetic demo accounts use generated credentials from the local seed command. Ask your administrator.
             </Notice>
           )}
 

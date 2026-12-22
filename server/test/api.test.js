@@ -308,3 +308,21 @@ test('health reports demo mode and database state without secrets', async () => 
   assert.equal(typeof res.body.demoMode, 'boolean');
   assert.equal(JSON.stringify(res.body).includes('mongodb'), false);
 });
+
+test('biometric withdrawal: only the signed-in account loses its templates and keeps attendance', async () => {
+  const student = await h.makeUser('student', { faceEnrolledAt: new Date(), faceDescriptor: h.syntheticDescriptor(23), faceImage: 'data:image/jpeg;base64,AAAA' });
+  const other = await h.makeUser('student', { faceEnrolledAt: new Date(), faceDescriptor: h.syntheticDescriptor(24) });
+  const staff = await h.makeUser('faculty');
+  const record = await api.post('/api/attendance').set(h.auth(staff.token)).send({ userId: student.user._id });
+  assert.equal(record.status, 201);
+  assert.equal((await api.delete('/api/users/me/biometrics').send({ confirm: true })).status, 401);
+  const res = await api.delete('/api/users/me/biometrics').set(h.auth(student.token)).send({ confirm: true, userId: other.user._id });
+  assert.equal(res.status, 200);
+  const own = await h.User.findById(student.user._id).select('+faceDescriptor +faceImage');
+  assert(!own.faceEnrolledAt && !own.faceImage && !(own.faceDescriptor || []).length);
+  assert((await h.User.findById(other.user._id)).faceEnrolledAt);
+  assert.equal(await h.Attendance.countDocuments({ userId: student.user._id }), 1);
+  assert.equal((await api.get('/api/auth/profile').set(h.auth(student.token))).status, 200);
+  const retry = await api.post('/api/verify').set(h.auth(staff.token)).send({ userId: student.user._id, consent: true, descriptor: h.syntheticDescriptor(23), signals: h.goodSignals });
+  assert.equal(retry.body.decision, 'no_match');
+});

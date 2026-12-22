@@ -7,6 +7,8 @@ router.route('/')
   .get(protect, faculty, c.getUsers)
   .post(protect, admin, c.createUser);
 
+router.delete('/me/biometrics', protect, c.withdrawMyBiometrics);
+
 router.delete('/bulk/clear', protect, admin, c.deleteAllUsers);
 
 router.route('/:id')

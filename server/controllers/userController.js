@@ -110,6 +110,19 @@ const createUser = async (req, res) => {
   res.status(201).json({ ...summary(user), ...(temporaryPassword ? { temporaryPassword } : {}) });
 };
 
+// Self-service withdrawal never deletes the account or attendance records.
+const withdrawMyBiometrics = async (req, res) => {
+  if (req.body?.confirm !== true) throw badRequest('Confirm withdrawal of your face template.');
+  const userId = req.user._id;
+  const result = await User.updateOne({ _id: userId }, {
+    $unset: { faceDescriptor: '', faceImage: '', faceEnrolledAt: '', behaviorProfile: '', riskProfile: '' },
+  });
+  if (!result.matchedCount) throw notFound('Account not found');
+  await audit(req, 'biometric.withdrawn', { targetType: 'user', targetId: userId });
+  res.set('Cache-Control', 'no-store');
+  res.json({ faceEnrolled: false, message: 'Face template removed. Your account and attendance history are unchanged.' });
+};
+
 const deleteUser = async (req, res) => {
   assertObjectId(req.params.id);
   if (String(req.params.id) === String(req.user._id)) throw badRequest('You cannot delete your own account');
@@ -143,4 +156,4 @@ const updateBehavior = (req, res) => {
   res.status(410).json({ message: 'Removed. Behavior profiles are updated by POST /api/verify.' });
 };
 
-module.exports = { getUsers, getUserById, getUserPhoto, createUser, deleteUser, deleteAllUsers, updateBehavior, BULK_CONFIRMATION };
+module.exports = { withdrawMyBiometrics, getUsers, getUserById, getUserPhoto, createUser, deleteUser, deleteAllUsers, updateBehavior, BULK_CONFIRMATION };

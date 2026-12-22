@@ -140,7 +140,10 @@ const verify = async (req, res) => {
     if (!user.riskProfile) user.riskProfile = {};
     user.riskProfile.avgScanTime = (user.riskProfile.avgScanTime ?? bio.DEFAULT_AVG_SCAN_MS) * 0.9 + signals.scanTimeMs * 0.1;
     if (risk.level === 'HIGH') user.riskProfile.anomalyCount = (user.riskProfile.anomalyCount || 0) + 1;
-    await user.save();
+    // A withdrawal that happened during this scan must not restore derived profiles.
+    await User.updateOne({ _id: user._id, faceEnrolledAt: user.faceEnrolledAt }, {
+      $set: { behaviorProfile: user.behaviorProfile, riskProfile: user.riskProfile },
+    });
   }
 
   stages.decision = pending
